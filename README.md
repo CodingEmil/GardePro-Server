@@ -9,6 +9,7 @@
 - 🖼️ **Galerie** nach Tagen, mit Filtern für Neues, Favoriten, Videos und jede Tierart
 - 🔍 **Großansicht** mit Zoom und eingezeichneten Funden
 - 🔄 **Automatischer Sync**, abgebrochene Downloads werden nachgeholt
+- 🔔 **Benachrichtigung aufs Handy** über [ntfy](https://ntfy.sh), zum Beispiel „3 neue Aufnahmen: Marder (2), Mensch (1)“
 - 🗑️ **Papierkorb**, ZIP-Download und Kamera-Status
 
 ## Installation
@@ -28,6 +29,15 @@ cd GardePro-Server
 
 > [!WARNING]
 > Die Website hat keinen Login. Betreibe sie nur im eigenen Heimnetz.
+
+## Benachrichtigungen
+
+Nach jedem Sync mit neuen Aufnahmen kommt eine Zusammenfassung. Dafür läuft ein eigener ntfy-Server auf dem Pi mit, kein fremder Dienst.
+
+1. Installiere die App [ntfy](https://docs.ntfy.sh/subscribe/phone/).
+2. Abonniere das Thema `gardepro` auf dem Server `http://<IP-des-Pi>:8090`.
+
+Meldungen kommen nur an, solange das Handy den Pi erreicht, also im Heimnetz oder per VPN. Verpasste werden bis zu drei Tage lang nachgeliefert. iPhones zeigen sie ohne fremden Dienst nur verzögert oder beim Öffnen der App.
 
 ## Tiererkennung
 
@@ -49,6 +59,7 @@ Die Modelle sind mit 326 MB zu groß für GitHub. Erzeuge sie einmalig auf einem
 | `gardepro/camera.py` | Bluetooth, WLAN und HTTP-Schnittstelle der Kamera |
 | `gardepro/sync.py` | Ablauf eines Syncs |
 | `gardepro/media.py` | Vorschaubilder und Tiererkennung |
+| `gardepro/notify.py` | Benachrichtigungen über den eigenen ntfy-Server |
 | `gardepro/db.py` | SQLite-Datenbank |
 | `gardepro/config.py` | Pfade, Einstellungen, Protokoll |
 | `frontend/` | Oberfläche mit React, Vite und Tailwind |

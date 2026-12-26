@@ -16,3 +16,18 @@ services:
       - ./data:/data
       - ./models:/app/models:ro
       - /run/dbus:/run/dbus:ro
+
+  # Push messages to the phone without any outside server
+  ntfy:
+    image: binwiederhier/ntfy:v2.39.0
+    container_name: gardepro-ntfy
+    command: serve
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    environment:
+      - TZ=Europe/Berlin
+      - NTFY_CACHE_FILE=/var/cache/ntfy/cache.db
+      - NTFY_CACHE_DURATION=72h  # phones that were away get missed messages when they are back
+    volumes:
+      - ./data/ntfy:/var/cache/ntfy

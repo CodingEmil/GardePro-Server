@@ -235,6 +235,12 @@ def next_unanalyzed() -> dict | None:
     return rows[0] if rows else None
 
 
+def analysis(ids: list[int]) -> list[dict]:
+    rows = _query("SELECT analyzed, tags FROM media_items WHERE is_deleted=0 AND id IN (SELECT value FROM json_each(?))",
+                  (json.dumps(ids),))
+    return [{**r, "tags": json.loads(r["tags"] or "[]")} for r in rows]
+
+
 def set_tags(fid: int, tags: list[dict] | None) -> None:
     """tags=None: the file could not be read; keep what is there and do not try again."""
     if tags is None:

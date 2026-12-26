@@ -9,7 +9,7 @@ import pytest
 from conftest import jpeg
 from fastapi.testclient import TestClient
 
-from gardepro import api, camera, config, db, media, sync
+from gardepro import api, camera, config, db, media, notify, sync
 
 
 @pytest.fixture
@@ -136,6 +136,40 @@ def test_is_due():
     assert sync.is_due(s, "2026-05-01T11:00:00", now)
     assert sync.is_due(s, "2026-06-01T11:00:00", now)
     assert not sync.is_due({**s, "auto_sync_enabled": False}, None, now)
+
+
+# ── Notifications ─────────────────────────────────────────────────────────
+
+def test_one_message_per_sync_after_the_analysis(database, fake_camera, monkeypatch):
+    sent, offline = [], True
+
+    def send(*args):
+        if offline:
+            raise notify.requests.ConnectionError("offline")
+        sent.append(args)
+
+    monkeypatch.setattr(notify, "send", send)
+    monkeypatch.setattr(notify.time, "sleep", lambda _: None)
+    monkeypatch.setattr(media, "ai_available", lambda: True)
+    for i in (1, 2, 3):
+        fake_camera.add(i)
+    sync.run()
+    marten, person = {"label": "Marder"}, {"label": "Mensch"}
+    db.set_tags(1, [marten, marten, person]), db.set_tags(2, [marten])
+    offline = False
+    notify.send_pending()
+    assert not sent  # 3 is not analyzed yet
+    db.set_tags(3, [])
+    offline = True
+    notify.send_pending()
+    offline = False
+    notify.send_pending(), notify.send_pending()
+    assert sent == [("3 neue Aufnahmen", "Marder (2), Mensch (1)")]
+
+    db.reanalyze_all()
+    sync.run()
+    notify.send_pending()
+    assert len(sent) == 1  # nothing new, nothing sent
 
 
 # ── Wi-Fi ─────────────────────────────────────────────────────────────────

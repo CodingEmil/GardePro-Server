@@ -12,6 +12,8 @@ interface Form {
   bt_adapters: string[];
 }
 
+const NTFY = `${location.hostname}:8090`; // see docker-compose.yml
+
 const INTERVALS = [[0, 'Nur manuell'], [15, 'Alle 15 Minuten'], [30, 'Alle 30 Minuten'], [60, 'Jede Stunde'], [120, 'Alle 2 Stunden'], [360, 'Alle 6 Stunden'], [1440, 'Einmal am Tag']] as const;
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -92,6 +94,17 @@ export default function SettingsPage({ status }: { status: Status | null }) {
           </div>
         </section>
 
+        <div className="space-y-4">
+          <section className="card space-y-4">
+            <h2 className="text-lg font-semibold">Benachrichtigungen</h2>
+            <p className="text-sm text-muted">Installiere die App „ntfy“ und abonniere dort dieses Thema auf deinem eigenen Server. Es läuft alles über den Pi.</p>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm select-text">
+              <dt className="text-muted">Server</dt><dd className="break-all">http://{NTFY}</dd>
+              <dt className="text-muted">Thema</dt><dd>gardepro</dd>
+            </dl>
+            <a className="btn" href={`ntfy://${NTFY}/gardepro?secure=false`}>In der App abonnieren (Android)</a>
+            <ActionButton done="Gesendet" run={() => call('/api/ntfy/test')}>Test senden</ActionButton>
+          </section>
           <section className="card space-y-5">
             <h2 className="text-lg font-semibold">System</h2>
             {status && <p className="text-sm text-muted">{bytes(status.disk.free)} von {bytes(status.disk.total)} frei</p>}
@@ -109,6 +122,7 @@ export default function SettingsPage({ status }: { status: Status | null }) {
               {showLogs && <Logs />}
             </div>
           </section>
+        </div>
       </div>
       <div className="mt-6">
         <ActionButton className="btn btn-primary w-full sm:w-auto sm:px-10" done="Gespeichert" run={async () => {

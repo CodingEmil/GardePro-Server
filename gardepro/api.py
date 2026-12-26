@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import camera, config, db, media, sync
+from . import camera, config, db, media, notify, sync
 from .config import ARCHIVE_DIR, ROOT, log
 
 DIST = ROOT / "dist"
@@ -60,6 +60,7 @@ async def lifespan(_):
     db.init()
     _forever(_sync_if_due, lambda: time.sleep(20))
     _forever(_analyze_all, lambda: time.sleep(5))
+    _forever(notify.send_pending, lambda: time.sleep(5))
     yield
     camera_page.close()
 
@@ -259,6 +260,14 @@ def put_settings(body: Settings):
         changes.pop("wifi_password", None)
     config.save(changes)
     return get_settings()
+
+
+@app.post("/api/ntfy/test")
+def test_ntfy():
+    try:
+        notify.send("Test", "Die Benachrichtigungen funktionieren")
+    except requests.RequestException:
+        raise HTTPException(502, "Der ntfy-Server auf dem Pi antwortet nicht")
 
 
 # ── Camera page ───────────────────────────────────────────────────────────

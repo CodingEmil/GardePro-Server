@@ -94,7 +94,10 @@ def _fetch(camera) -> None:
             progress["done"] += 1
 
     with ThreadPoolExecutor(WORKERS) as pool:
-        ok = sum(bool(r) for r in pool.map(fetch, todo))
+        loaded = [item["id"] for item, done in zip(todo, pool.map(fetch, todo)) if done]
+    ok = len(loaded)
+    if loaded:
+        db.set_state("to_notify", [*db.get_state("to_notify", []), *loaded])
     log.info("%d von %d Dateien geladen", ok, len(todo))
     if ok or not todo:
         db.set_state("last_sync_at", datetime.now().isoformat())
