@@ -22,7 +22,7 @@ Die beiden KI-Modelle (zusammen 326 MB) sind zu groß für GitHub. Baue sie einm
 
 Danach `http://<IP-des-Pi>:5000` öffnen und unter **Einstellungen** Bluetooth-Adresse, WLAN-Name und WLAN-Passwort der Kamera eintragen.
 
-**WLAN-Stick empfohlen:** Der Stick verbindet sich dann mit der Kamera, während das eingebaute WLAN im Heimnetz bleibt. Mit nur einem Adapter ist die Website während des Syncs nicht erreichbar; danach stellt der Server die vorherige Verbindung wieder her.
+**WLAN-Stick empfohlen:** (Sticks mit RTL8812AU brauchen Kernel 6.14 oder neuer.) Der Stick verbindet sich dann mit der Kamera, während das eingebaute WLAN im Heimnetz bleibt. Mit nur einem Adapter ist die Website während des Syncs nicht erreichbar; danach stellt der Server die vorherige Verbindung wieder her.
 
 Die Website hat keinen Login und gehört nur ins eigene Heimnetz.
 
