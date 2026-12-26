@@ -1,12 +1,13 @@
-import { ChevronLeft, Download, Heart, RotateCcw, ScanSearch, Trash2 } from 'lucide-react';
+import { ChevronLeft, Download, Heart, Pencil, RotateCcw, ScanSearch, Trash2 } from 'lucide-react';
 import PhotoSwipe from 'photoswipe';
 import 'photoswipe/style.css';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { bytes, takenAt, type Action, type MediaItem } from './api';
+import { bytes, call, get, isPerson, takenAt, type Action, type MediaItem, type Person } from './api';
+import type { Notice } from './ui';
 
 /** Follows the picture on screen, including zoom and swipe. */
-function Boxes({ item, viewer }: { item: MediaItem; viewer: RefObject<PhotoSwipe | null> }) {
+function Boxes({ item, viewer, onName }: { item: MediaItem; viewer: RefObject<PhotoSwipe | null>; onName?: (tag: number) => void }) {
   const [rect, setRect] = useState({ x: 0, y: 0, w: 0, h: 0 });
   useEffect(() => {
     let frame = 0;
@@ -23,15 +24,63 @@ function Boxes({ item, viewer }: { item: MediaItem; viewer: RefObject<PhotoSwipe
   }, [viewer]);
   return (
     <div className="absolute inset-0 overflow-hidden">
-      {rect.w > 0 && item.tags.map(({ label, confidence, box }, n) => box && (
-        <div key={n} className="absolute rounded-md border-2 border-accent/90"
-          style={{ left: rect.x + box[0] * rect.w, top: rect.y + box[1] * rect.h, width: (box[2] - box[0]) * rect.w, height: (box[3] - box[1]) * rect.h }}>
-          <span className={`absolute left-0 rounded-md bg-accent px-1.5 py-0.5 text-xs font-medium whitespace-nowrap text-bg ${box[1] > 0.06 ? 'bottom-full mb-1' : 'top-1 ml-1'}`}>
-            {label}{confidence != null && ` ${Math.round(confidence * 100)} %`}
-          </span>
-        </div>
-      ))}
+      {rect.w > 0 && item.tags.map((tag, n) => {
+        const { label, confidence, box, by } = tag;
+        if (!box) return null;
+        const place = `absolute rounded-md bg-accent px-1.5 text-xs font-medium whitespace-nowrap text-bg ${box[0] > 0.7 ? 'right-0' : 'left-0'} ${box[1] > 0.06 ? 'bottom-full mb-1' : 'top-1 mx-1'}`;
+        return (
+          <div key={n} className="absolute rounded-md border-2 border-accent/90"
+            style={{ left: rect.x + box[0] * rect.w, top: rect.y + box[1] * rect.h, width: (box[2] - box[0]) * rect.w, height: (box[3] - box[1]) * rect.h }}>
+            {onName && isPerson(tag)
+              ? <button type="button" className={`${place} flex items-center gap-1 py-1.5`} aria-label={`${label}, Namen ändern`} onClick={() => onName(n)}>{label} <Pencil size={12} /></button>
+              : <span className={`${place} py-0.5`}>{label}{!by && confidence != null && ` ${Math.round(confidence * 100)} %`}</span>}
+          </div>
+        );
+      })}
     </div>
+  );
+}
+
+function NameDialog({ item, tag, notify, onClose }: { item: MediaItem; tag: number; notify: (n: Notice) => void; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const known = item.tags[tag]?.by ? item.tags[tag].label : '';
+  const [name, setName] = useState(known === 'Mensch' ? '' : known);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    dialog.current?.showModal();
+    get<Person[]>('/api/people').then(setPeople).catch(() => {});
+  }, []);
+  const save = async (value: string) => {
+    setBusy(true);
+    try {
+      const { face } = await call<{ face: boolean }>('/api/people', { media_id: item.id, tag, name: value });
+      notify({ text: !value ? 'Als unbekannt gespeichert' : face ? `${value} gespeichert, der Pi sucht jetzt in allen Fotos` : `${value} gespeichert. Hier ist kein Gesicht zu erkennen, benenne dafür noch ein anderes Bild.` });
+      dialog.current?.close();
+    } catch (e) {
+      notify({ text: (e as Error).message, bad: true });
+      setBusy(false);
+    }
+  };
+  return (
+    // The viewer must not turn pages or close on keys typed here
+    <dialog ref={dialog} onClose={onClose} onKeyDown={e => e.stopPropagation()} aria-label="Wer ist das?"
+      className="pointer-events-auto m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-6 text-text backdrop:bg-black/70">
+      <h2 className="text-lg font-semibold">Wer ist das?</h2>
+      <form className="mt-4 space-y-4" onSubmit={e => { e.preventDefault(); if (name.trim()) save(name.trim()); }}>
+        {people.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {people.map(p => <button key={p.name} type="button" className="btn" disabled={busy} onClick={() => save(p.name)}>{p.name}</button>)}
+          </div>
+        )}
+        <input className="input" value={name} maxLength={40} aria-label="Name" placeholder="Name" autoComplete="off" onChange={e => setName(e.target.value)} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className="btn" onClick={() => dialog.current?.close()}>Abbrechen</button>
+          <button type="button" className="btn" disabled={busy} onClick={() => save('')}>Unbekannt</button>
+          <button className="btn btn-primary" disabled={busy || !name.trim()}>{busy ? 'Moment…' : 'Speichern'}</button>
+        </div>
+      </form>
+    </dialog>
   );
 }
 
@@ -46,10 +95,11 @@ const slide = (i: MediaItem) => i.type === 'photo'
 type Content = { element?: HTMLElement };
 const videoOf = (content?: Content) => content?.element?.querySelector('video');
 
-export default function Viewer({ items, ids, start, trash, run, onClose }: {
-  items: MediaItem[]; ids: number[]; start: number; trash: boolean; run: (a: Action, ids: number[]) => void; onClose: () => void;
+export default function Viewer({ items, ids, start, trash, faces, notify, run, onClose }: {
+  items: MediaItem[]; ids: number[]; start: number; trash: boolean; faces: boolean; notify: (n: Notice) => void; run: (a: Action, ids: number[]) => void; onClose: () => void;
 }) {
   const [boxes, setBoxes] = useState(true);
+  const [naming, setNaming] = useState<{ item: MediaItem; tag: number } | null>(null);
   const [host, setHost] = useState<HTMLElement | null>(null); // our buttons live inside PhotoSwipe, so they fade and hide with it
   const viewer = useRef<PhotoSwipe>(null);
 
@@ -110,7 +160,8 @@ export default function Viewer({ items, ids, start, trash, run, onClose }: {
 
   return createPortal(
     <>
-      {boxes && item.type === 'photo' && <Boxes item={item} viewer={viewer} />}
+      {boxes && item.type === 'photo' && <Boxes item={item} viewer={viewer} onName={faces && !trash ? tag => setNaming({ item, tag }) : undefined} />}
+      {naming && <NameDialog {...naming} notify={notify} onClose={() => setNaming(null)} />}
       <div className="viewer-bar top-0 justify-between bg-gradient-to-b pt-[env(safe-area-inset-top)]">
         {button('Schließen', <ChevronLeft size={28} />, () => viewer.current?.close())}
         <p className="text-center text-sm">

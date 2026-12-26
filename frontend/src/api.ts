@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-export interface Tag { label: string; confidence?: number; box?: [number, number, number, number] }
+export interface Tag { label: string; confidence?: number; box?: [number, number, number, number]; by?: 'user' | 'face' | 'series' }
 
 export interface MediaItem {
   id: number;
@@ -26,6 +26,7 @@ export interface Status {
   };
   counts: { total: number; new: number; trash: number; unanalyzed: number };
   ai: boolean;
+  faces: boolean;
   disk: { total: number; free: number };
 }
 
@@ -97,6 +98,10 @@ export function useMedia(trash: boolean, revision: number | undefined) {
 
   return { items, error, act };
 }
+
+export interface Person { name: string; photos: number; faces: number }
+
+export const isPerson = (tag: Tag) => tag.label === 'Mensch' || !!tag.by;
 
 export const takenAt = (item: MediaItem) => new Date(item.taken_at.replace(' ', 'T'));
 

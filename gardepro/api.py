@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import camera, config, db, media, notify, sync
+from . import camera, config, db, media, notify, people, sync
 from .config import ARCHIVE_DIR, ROOT, log
 
 DIST = ROOT / "dist"
@@ -49,10 +49,11 @@ def _analyze_all():
     worked = False
     while media.ai_available() and not sync.is_running() and (item := db.next_unanalyzed()):
         media.scaled(item["id"], item["filename"], "thumbnail")
-        db.set_tags(item["id"], media.analyze(item["filename"]))
+        people.store(item, media.analyze(item["filename"]))
         worked = True
     if worked:
         media.unload()
+    people.look_at_old_photos(lambda: sync.is_running() or db.next_unanalyzed())
 
 
 @asynccontextmanager
@@ -173,6 +174,38 @@ def _scaled(fid: int, kind: str):
     raise HTTPException(404)
 
 
+# ── People ────────────────────────────────────────────────────────────────
+
+class PersonName(BaseModel):
+    media_id: int
+    tag: int
+    name: str = Field(max_length=40)  # empty = nobody we know
+
+
+@app.get("/api/people")
+def list_people():
+    return people.names()
+
+
+@app.post("/api/people")
+def name_person(body: PersonName):
+    if not people.available():
+        raise HTTPException(400, "Die Modelle für Gesichter fehlen")
+    try:
+        return {"face": people.name(body.media_id, body.tag, body.name)}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+class ForgetPerson(BaseModel):
+    name: str
+
+
+@app.post("/api/people/forget")
+def forget_person(body: ForgetPerson):
+    people.forget(body.name)
+
+
 # ── Status ────────────────────────────────────────────────────────────────
 
 def _status() -> dict:
@@ -185,6 +218,7 @@ def _status() -> dict:
                  "interval": settings["sync_interval_minutes"] if settings["auto_sync_enabled"] else 0},
         "counts": db.counts(),
         "ai": media.ai_available(),
+        "faces": people.available(),
         "disk": {"total": disk.total, "free": disk.free},
     }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { bytes, call, get, type Status } from './api';
-import { ActionButton } from './ui';
+import { bytes, call, get, type Person, type Status } from './api';
+import { ActionButton, Confirm } from './ui';
 
 interface Form {
   camera_ip: string; camera_port: number;
@@ -44,6 +44,32 @@ function Logs() {
       ))}
       {!entries.length && <p className="text-muted">Noch keine Einträge</p>}
     </div>
+  );
+}
+
+function People() {
+  const [people, setPeople] = useState<Person[]>([]);
+  const [forgetting, setForgetting] = useState('');
+  const [error, setError] = useState('');
+  const load = () => get<Person[]>('/api/people').then(setPeople).catch(e => setError(e.message));
+  useEffect(() => { load(); }, []);
+  return (
+    <section className="card space-y-4">
+      <h2 className="text-lg font-semibold">Personen</h2>
+      <p className="text-sm text-muted">Öffne ein Foto und tippe auf „Mensch“, um einen Namen zu vergeben. Zwei bis drei Bilder pro Person mit gut sichtbarem Gesicht helfen. Gesichter bleiben auf dem Pi, gespeichert werden nur die von benannten Personen.</p>
+      {people.map(p => (
+        <div key={p.name} className="flex items-center justify-between gap-3 text-sm">
+          <span className="min-w-0 truncate">{p.name} <span className="text-muted">{p.photos} {p.photos === 1 ? 'Foto' : 'Fotos'}{p.faces ? '' : ', noch kein Gesicht'}</span></span>
+          <button type="button" className="btn shrink-0" onClick={() => setForgetting(p.name)}>Vergessen</button>
+        </div>
+      ))}
+      {error && <p role="status" className="text-sm text-danger">{error}</p>}
+      {forgetting && (
+        <Confirm title={`${forgetting} vergessen?`} action="Vergessen" onClose={() => setForgetting('')}
+          text="Der Name und die gespeicherten Gesichter werden gelöscht. Die Fotos bleiben und zeigen wieder „Mensch“."
+          onYes={() => call('/api/people/forget', { name: forgetting }).then(load).catch(e => setError(e.message))} />
+      )}
+    </section>
   );
 }
 
@@ -109,12 +135,13 @@ export default function SettingsPage({ status }: { status: Status | null }) {
             </Field>
             <ActionButton done="Gesendet" run={() => call('/api/ntfy/test')}>Test senden</ActionButton>
           </section>
+          {status?.faces && <People />}
           <section className="card space-y-5">
             <h2 className="text-lg font-semibold">System</h2>
             {status && <p className="text-sm text-muted">{bytes(status.disk.free)} von {bytes(status.disk.total)} frei</p>}
             <div>
               <p className="mb-2 text-sm text-muted">Tiererkennung: {!status?.ai ? 'kein Modell vorhanden' : status.counts.unanalyzed ? `noch ${status.counts.unanalyzed} Aufnahmen` : 'alles analysiert'}</p>
-              <p className="mb-2 text-xs text-muted">Neu analysieren ersetzt alle vorhandenen Markierungen und dauert auf dem Pi lange.</p>
+              <p className="mb-2 text-xs text-muted">Neu analysieren ersetzt alle Markierungen außer den von dir vergebenen Namen und dauert auf dem Pi lange.</p>
               <ActionButton disabled={!status?.ai} done="Läuft im Hintergrund" run={() => call('/api/ai/rescan')}>Alles neu analysieren</ActionButton>
             </div>
             <div>

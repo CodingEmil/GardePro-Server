@@ -207,7 +207,7 @@ export default function Gallery({ trash, status, notify }: { trash: boolean; sta
 
       {opened && (
         <Suspense>
-          <Viewer items={items} ids={opened.ids} start={opened.start} trash={trash} run={run} onClose={() => history.back()} />
+          <Viewer items={items} ids={opened.ids} start={opened.start} trash={trash} faces={!!status?.faces} notify={notify} run={run} onClose={() => history.back()} />
         </Suspense>
       )}
     </>

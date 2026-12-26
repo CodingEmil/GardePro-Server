@@ -9,7 +9,7 @@ import pytest
 from conftest import jpeg
 from fastapi.testclient import TestClient
 
-from gardepro import api, camera, config, db, media, notify, sync
+from gardepro import api, camera, config, db, media, notify, people, sync
 
 
 @pytest.fixture
@@ -334,3 +334,81 @@ def test_german_species_names():
     assert german("x;mammalia;carnivora;canidae;canis;lupus;grey wolf") == "Tier;Wolf"
     assert german("x;aves;columbiformes;columbidae;columba;palumbus;common woodpigeon") == "Vogel;Taube"
     assert german("x;;;;;;blank") == ""
+
+
+# ── People ────────────────────────────────────────────────────────────────
+
+def face(*values):
+    v = np.zeros(128)
+    v[:len(values)] = values
+    return (v / np.linalg.norm(v)).tolist()
+
+
+ANNA, BEN = face(1, 0), face(0, 1)
+LEFT, RIGHT = [0.0, 0.0, 0.3, 1.0], [0.6, 0.0, 0.9, 1.0]
+
+
+@pytest.fixture
+def album(client, monkeypatch):
+    """Photos with people: {id: (time, faces)}. Returns a function that gives the names on a photo."""
+    faces = {}
+    monkeypatch.setattr(people, "available", lambda: True)
+    monkeypatch.setattr(people, "_faces", lambda filename, tags: dict(enumerate(faces[int(filename.split(".")[0])])))
+    people._seen.clear()
+
+    def fill(photos):
+        for fid, (time, found) in photos.items():
+            faces[fid] = found
+            db.add_media({"id": fid, "date": f"2026-04-01 {time}"}, f"{fid}.jpg", 1)
+            people.store(db._query("SELECT * FROM media_items WHERE id=?", (fid,))[0],
+                         [{"label": "Mensch", "confidence": .9, "box": box} for box, _ in zip((LEFT, RIGHT), found)])
+    fill.names = lambda fid: [t["label"] for t in db.tags(fid)]
+    fill.name = lambda fid, tag, name: client.post("/api/people", json={"media_id": fid, "tag": tag, "name": name})
+    return fill
+
+
+def test_named_people_are_found_in_old_and_new_photos(client, album):
+    album({1: ("10:00:00", [ANNA]), 2: ("11:00:00", [face(1, .5), BEN]), 3: ("12:00:00", [face(1, 1)]), 4: ("13:00:00", [None])})
+    assert album.name(1, 0, " Anna ").json() == {"face": True}
+    album.name(2, 1, "Ben")
+    people.look_at_old_photos(lambda: False)
+    assert album.names(2) == ["Anna", "Ben"]
+    assert album.names(3) == album.names(4) == ["Mensch"]  # as similar to Anna as to Ben; no face
+    album({5: ("14:00:00", [BEN, BEN])})
+    assert sorted(album.names(5)) == ["Ben", "Mensch"]  # nobody is there twice
+    assert '"face":' not in client.get("/api/media").text
+    assert client.get("/api/people").json()[0] == {"name": "Anna", "photos": 2, "faces": 1}
+
+
+def test_a_series_shares_the_name_only_if_there_is_one_person(album):
+    album({1: ("10:00:00", [None]), 2: ("10:00:02", [ANNA]), 3: ("10:00:04", [None]), 4: ("10:00:30", [None]),
+           5: ("11:00:00", [ANNA]), 6: ("11:00:01", [None, None])})
+    album.name(2, 0, "Anna")
+    people.look_at_old_photos(lambda: False)
+    assert [album.names(i) for i in range(1, 7)] == [["Anna"]] * 3 + [["Mensch"], ["Anna"], ["Mensch"] * 2]
+    album.name(2, 0, "")  # was wrong
+    assert [album.names(i) for i in range(1, 6)] == [["Mensch"]] * 5
+
+
+def test_corrections_survive_a_new_analysis_and_people_can_be_forgotten(client, album):
+    album({1: ("10:00:00", [ANNA]), 2: ("11:00:00", [ANNA])})
+    album.name(1, 0, "Anna"), album.name(2, 0, "Ben")
+    moved = [0.02, 0.0, 0.31, 1.0]
+    people.store({"id": 2, "filename": "2.jpg", "type": "photo"}, [{"label": "Mensch", "confidence": .8, "box": moved}])
+    assert album.names(2) == ["Ben"] and db.tags(2)[0]["box"] == moved
+    client.post("/api/media", json={"action": "trash", "ids": [2]}), client.post("/api/media", json={"action": "purge"})
+    client.post("/api/people/forget", json={"name": "Ben"})
+    assert "face" not in db.tags(2)[0] and "Ben" not in str(db.tagged()) and album.names(1) == ["Anna"]
+
+
+def test_bad_names_are_refused(album):
+    album({1: ("10:00:00", [ANNA])})
+    assert album.name(1, 0, "fuchs").status_code == album.name(1, 5, "Anna").status_code == 400
+    album.name(1, 0, "Anna"), album.name(1, 0, "anna")
+    assert album.names(1) == ["Anna"]
+
+
+@pytest.mark.skipif(not (config.MODEL_DIR / "face_recognizer.onnx").exists(), reason="models are not in the repository")
+def test_face_models_run():
+    assert people._face(np.full((400, 300, 3), 90, np.uint8)) is None
+    assert len(people._models[1].feature(np.zeros((112, 112, 3), np.uint8))[0]) == 128

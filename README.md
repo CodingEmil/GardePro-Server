@@ -50,7 +50,15 @@ Meldungen kommen nur an, solange das Handy den Pi erreicht, also im Heimnetz ode
 | [MegaDetector v1000 „cedar“](https://github.com/agentmorris/MegaDetector) | findet Tiere und Personen | 1,6 s pro Bild |
 | [SpeciesNet 4.0.3a](https://github.com/google/cameratrapai) von Google | bestimmt die Tierart | 0,9 s pro Tier |
 
-Die Modelle sind mit 326 MB zu groß für GitHub. Erzeuge sie einmalig auf einem PC, die Schritte stehen in [`tools/convert_models.py`](tools/convert_models.py). Kopiere dann `detector.onnx` und `species.onnx` nach `models/` auf dem Pi. Ohne sie läuft alles außer der Erkennung.
+### Personen benennen
+
+Öffne ein Foto, tippe auf „Mensch“ und gib einen Namen ein. Der Pi sucht die Person dann in allen Fotos und nennt sie auch im Filter und in den Meldungen beim Namen. Zwei bis drei Bilder pro Person mit gut sichtbarem Gesicht helfen. Ohne erkennbares Gesicht und in Videos bleibt es bei „Mensch“, außer in einer Fotoserie mit nur einer Person.
+
+Alles läuft auf dem Pi. Gespeichert werden nur Gesichter, die du benannt hast, und unter **Einstellungen → Personen** löschst du sie wieder. Benenne nur Leute, die einverstanden sind. `start.sh` lädt die beiden Modelle ([YuNet und SFace](https://github.com/opencv/opencv_zoo), 39 MB) einmalig herunter.
+
+### Modelle einrichten
+
+MegaDetector und SpeciesNet sind mit 326 MB zu groß für GitHub. Erzeuge sie einmalig auf einem PC, die Schritte stehen in [`tools/convert_models.py`](tools/convert_models.py). Kopiere dann `detector.onnx` und `species.onnx` nach `models/` auf dem Pi. Ohne sie läuft alles außer der Erkennung.
 
 <details>
 <summary><b>Aufbau des Codes</b></summary>
@@ -61,6 +69,7 @@ Die Modelle sind mit 326 MB zu groß für GitHub. Erzeuge sie einmalig auf einem
 | `gardepro/camera.py` | Bluetooth, WLAN und HTTP-Schnittstelle der Kamera |
 | `gardepro/sync.py` | Ablauf eines Syncs |
 | `gardepro/media.py` | Vorschaubilder und Tiererkennung |
+| `gardepro/people.py` | Personen am Gesicht wiedererkennen |
 | `gardepro/notify.py` | Benachrichtigungen über den eigenen ntfy-Server |
 | `gardepro/db.py` | SQLite-Datenbank |
 | `gardepro/config.py` | Pfade, Einstellungen, Protokoll |
@@ -93,4 +102,4 @@ Läuft auch unter Windows. Das automatische Verbinden mit der Kamera braucht Lin
 
 ## Lizenz
 
-Code: MIT. Die KI-Modelle haben eigene Lizenzen: MegaDetector „cedar“ GPL, SpeciesNet Apache 2.0.
+Code: MIT. Die KI-Modelle haben eigene Lizenzen: MegaDetector „cedar“ GPL, SpeciesNet und SFace Apache 2.0, YuNet MIT.

@@ -185,7 +185,7 @@ def list_media(trash=False) -> list[dict]:
         "WHERE is_deleted=? ORDER BY taken_at DESC, id DESC", (TRASHED if trash else ACTIVE,))
     for r in rows:
         r["is_new"], r["is_favorite"] = bool(r["is_new"]), bool(r["is_favorite"])
-        r["tags"] = json.loads(r["tags"] or "[]")
+        r["tags"] = [{k: v for k, v in t.items() if k != "face"} for t in json.loads(r["tags"] or "[]")]
     return rows
 
 
@@ -249,6 +249,24 @@ def analysis(ids: list[int]) -> list[dict]:
     rows = _query("SELECT id, analyzed, tags FROM media_items WHERE is_deleted=0 AND id IN (SELECT value FROM json_each(?)) "
                   "ORDER BY taken_at DESC, id DESC", (json.dumps(ids),))
     return [{**r, "tags": json.loads(r["tags"] or "[]")} for r in rows]
+
+
+def tagged() -> list[dict]:
+    rows = _query("SELECT id, filename, type, taken_at, is_deleted, tags FROM media_items WHERE tags NOT IN ('', '[]')")
+    return [{**r, "tags": json.loads(r["tags"])} for r in rows]
+
+
+def tags(fid: int) -> list[dict]:
+    rows = _query("SELECT tags FROM media_items WHERE id=?", (fid,))
+    return json.loads(rows[0]["tags"] or "[]") if rows else []
+
+
+def write_tags(changes: dict[int, list[dict]]) -> None:
+    if changes:
+        with connect() as con:
+            con.executemany("UPDATE media_items SET tags=? WHERE id=?",
+                            [(json.dumps(t, ensure_ascii=False), fid) for fid, t in changes.items()])
+        _changed()
 
 
 def set_tags(fid: int, tags: list[dict] | None) -> None:

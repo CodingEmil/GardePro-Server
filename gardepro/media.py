@@ -70,6 +70,11 @@ def ai_available() -> bool:
     return all((MODEL_DIR / f).exists() for f in ("detector.onnx", "species.onnx", "species.txt"))
 
 
+def animal_names() -> set[str]:
+    path = MODEL_DIR / "species.txt"
+    return {n for line in path.read_text("utf-8").split("\n") for n in line.split(";") if n} if path.exists() else set()
+
+
 def _load():
     global _models
     if _models is None:
