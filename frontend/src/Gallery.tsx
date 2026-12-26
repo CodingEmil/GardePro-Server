@@ -109,8 +109,8 @@ export default function Gallery({ trash, status, notify }: { trash: boolean; sta
 
   return (
     <>
-      <div className="flex items-center gap-3 py-4">
-        <div className="-mx-1 flex flex-1 gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none]">
+      <div className="flex items-start gap-3 py-4">
+        <div className="flex flex-1 flex-wrap gap-2 py-1">
           {trash
             ? <p className="text-sm text-muted">{items.length ? `${items.length} Aufnahmen` : ''}</p>
             : <>

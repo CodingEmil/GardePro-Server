@@ -23,6 +23,23 @@ function syncText({ sync }: Status) {
   return sync.last_success ? `Zuletzt ${ago(sync.last_success)}` : 'Noch nie synchronisiert';
 }
 
+/** What the Pi is doing right now, in one line. */
+function Activity({ status }: { status: Status }) {
+  const { sync, counts, ai } = status;
+  const looking = ai && counts.unanalyzed > 0;
+  const text = sync.running
+    ? sync.phase === 'downloading' ? `Lädt Aufnahmen von der Kamera: ${sync.done} von ${sync.total}` : PHASES[sync.phase]
+    : looking ? `KI sieht sich die Aufnahmen an, noch ${counts.unanalyzed.toLocaleString('de-DE')} von ${counts.total.toLocaleString('de-DE')}`
+    : 'Alles fertig, wartet auf neue Aufnahmen';
+  const busy = sync.running || looking;
+  return (
+    <p className="mt-4 flex items-center gap-2.5 text-sm text-muted tabular-nums">
+      <span className={`size-2 shrink-0 rounded-full bg-accent ${busy ? 'animate-pulse' : 'opacity-40'}`} />
+      {text}
+    </p>
+  );
+}
+
 function usePage() {
   const read = () => PAGES.find(p => p.id === location.hash.slice(1))?.id ?? 'galerie';
   const [page, setPage] = useState(read);
@@ -77,6 +94,7 @@ export default function App() {
             Letzter Sync: {status.sync.last_error}
           </p>
         )}
+        {page === 'galerie' && status && online && <Activity status={status} />}
         {(page === 'galerie' || page === 'papierkorb') && (
           <Gallery key={page} trash={page === 'papierkorb'} status={status} notify={setNotice} />
         )}
