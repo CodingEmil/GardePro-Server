@@ -1,36 +1,47 @@
-# GardePro
+<p align="center"><img src="docs/banner.svg" alt="GardePro: die Bilder deiner Wildkamera, auf deinem eigenen Raspberry Pi" width="100%"></p>
 
-Lokale Website für die Bilder einer **GardePro-Wildkamera**, gedacht für einen Raspberry Pi. Der Pi weckt die Kamera per Bluetooth, verbindet sich mit ihrem WLAN, lädt neue Fotos und Videos und zeigt sie im Browser.
+**Holt die Bilder deiner GardePro-Wildkamera automatisch ab, erkennt Tiere und zeigt alles im Browser.** Läuft komplett auf dem Raspberry Pi, ohne Cloud.
 
-- **Galerie** nach Tagen, mit Filtern für Neues, Favoriten, Videos und erkannte Tiere
-- **Großansicht** mit Zoom, Markierungen der Tiererkennung und Download
-- **Automatischer Sync**, fehlgeschlagene Downloads werden beim nächsten Mal wiederholt
-- **Tiererkennung** direkt auf dem Pi, läuft nach dem Sync im Hintergrund
-- **Papierkorb**, ZIP-Download und Kamera-Status
+## So funktioniert es
 
-## Installation auf dem Pi
+<img src="docs/ablauf.svg" alt="1. Wecken per Bluetooth, 2. Laden über WLAN, 3. Erkennen per KI, 4. Ansehen im Browser" width="100%">
 
-Benötigt Raspberry Pi OS (64 Bit) mit NetworkManager und Docker Compose ab 2.24.
+- 🖼️ **Galerie** nach Tagen, mit Filtern für Neues, Favoriten, Videos und jede Tierart
+- 🔍 **Großansicht** mit Zoom und eingezeichneten Funden
+- 🔄 **Automatischer Sync**, abgebrochene Downloads werden nachgeholt
+- 🗑️ **Papierkorb**, ZIP-Download und Kamera-Status
+
+## Installation
+
+Du brauchst einen Raspberry Pi mit Raspberry Pi OS (64 Bit), NetworkManager und Docker Compose ab Version 2.24.
 
 ```bash
-git clone https://github.com/CodingEmil/GardePro.git
-cd GardePro
+git clone https://github.com/CodingEmil/GardePro-Server.git
+cd GardePro-Server
 ./start.sh
 ```
 
-Die beiden KI-Modelle (zusammen 326 MB) sind zu groß für GitHub. Baue sie einmalig auf einem PC mit `tools/convert_models.py` und kopiere `detector.onnx` und `species.onnx` nach `models/` auf dem Pi. Ohne sie läuft alles außer der Tiererkennung.
+Öffne `http://<IP-des-Pi>:5000` und trage unter **Einstellungen** Bluetooth-Adresse, WLAN-Name und WLAN-Passwort der Kamera ein.
 
-Danach `http://<IP-des-Pi>:5000` öffnen und unter **Einstellungen** Bluetooth-Adresse, WLAN-Name und WLAN-Passwort der Kamera eintragen.
+> [!TIP]
+> **Nimm einen WLAN-Stick dazu.** Er verbindet sich mit der Kamera, während der Pi im Heimnetz bleibt. Ohne Stick ist die Website während eines Syncs kurz weg. Sticks mit RTL8812AU brauchen Kernel 6.14 oder neuer.
 
-**WLAN-Stick empfohlen:** (Sticks mit RTL8812AU brauchen Kernel 6.14 oder neuer.) Der Stick verbindet sich dann mit der Kamera, während das eingebaute WLAN im Heimnetz bleibt. Mit nur einem Adapter ist die Website während des Syncs nicht erreichbar; danach stellt der Server die vorherige Verbindung wieder her.
+> [!WARNING]
+> Die Website hat keinen Login. Betreibe sie nur im eigenen Heimnetz.
 
-Die Website hat keinen Login und gehört nur ins eigene Heimnetz.
+## Tiererkennung
 
-## Update von Version 1
+<img src="docs/erkennung.svg" alt="Aufnahme, dann MegaDetector, dann SpeciesNet, dann Ergebnis" width="100%">
 
-`./start.sh` genügt. Beim ersten Start wird die Datenbank gesichert (`data/gardepro.v1.bak.db`) und umgestellt. Bilder, Favoriten, Papierkorb und Einstellungen bleiben erhalten. Die Tiererkennung läuft einmal neu über alle Aufnahmen.
+| Modell | Aufgabe | Dauer auf einem Pi 5 |
+|---|---|---|
+| [MegaDetector v1000 „cedar“](https://github.com/agentmorris/MegaDetector) | findet Tiere und Personen | 1,6 s pro Bild |
+| [SpeciesNet 4.0.3a](https://github.com/google/cameratrapai) von Google | bestimmt die Tierart | 0,9 s pro Tier |
 
-## Aufbau
+Die Modelle sind mit 326 MB zu groß für GitHub. Erzeuge sie einmalig auf einem PC, die Schritte stehen in [`tools/convert_models.py`](tools/convert_models.py). Kopiere dann `detector.onnx` und `species.onnx` nach `models/` auf dem Pi. Ohne sie läuft alles außer der Erkennung.
+
+<details>
+<summary><b>Aufbau des Codes</b></summary>
 
 | Datei | Aufgabe |
 |---|---|
@@ -38,28 +49,35 @@ Die Website hat keinen Login und gehört nur ins eigene Heimnetz.
 | `gardepro/camera.py` | Bluetooth, WLAN und HTTP-Schnittstelle der Kamera |
 | `gardepro/sync.py` | Ablauf eines Syncs |
 | `gardepro/media.py` | Vorschaubilder und Tiererkennung |
-| `tools/convert_models.py` | Baut die KI-Modelle |
 | `gardepro/db.py` | SQLite-Datenbank |
 | `gardepro/config.py` | Pfade, Einstellungen, Protokoll |
-| `frontend/` | Oberfläche (React, Vite, Tailwind) |
+| `frontend/` | Oberfläche mit React, Vite und Tailwind |
 
-Alle Daten liegen in `data/`.
+Bilder, Datenbank und Einstellungen liegen in `data/`.
 
-## Tiererkennung
+</details>
 
-[MegaDetector v1000 „cedar“](https://github.com/agentmorris/MegaDetector) findet Tiere und Personen, [SpeciesNet](https://github.com/google/cameratrapai) von Google bestimmt die Tierart. Auf einem Pi 5 dauert das rund 1,6 Sekunden pro Bild und 0,9 Sekunden je Tier. Die deutschen Namen stehen in `models/species.txt`.
-
-## Entwicklung
+<details>
+<summary><b>Entwicklung</b></summary>
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest
-python -m gardepro               # Server auf Port 5000
-cd frontend && npm install && npm run dev
+python -m gardepro                              # Server auf Port 5000
+cd frontend && npm install && npm run dev       # Oberfläche mit Live-Reload
 ```
 
-Das läuft auch unter Windows; Bluetooth-Weckruf und WLAN-Wechsel als Ganzes funktionieren nur unter Linux mit NetworkManager.
+Läuft auch unter Windows. Das automatische Verbinden mit der Kamera braucht Linux mit NetworkManager.
+
+</details>
+
+<details>
+<summary><b>Update von Version 1</b></summary>
+
+`git pull` und `./start.sh` genügen. Die alte Datenbank wird vorher als `data/gardepro.v1.bak.db` gesichert. Bilder, Favoriten, Papierkorb und Einstellungen bleiben erhalten, die Tiererkennung läuft einmal neu.
+
+</details>
 
 ## Lizenz
 
-MIT
+Code: MIT. Die KI-Modelle haben eigene Lizenzen: MegaDetector „cedar“ GPL, SpeciesNet Apache 2.0.
