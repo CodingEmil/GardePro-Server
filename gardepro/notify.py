@@ -4,7 +4,7 @@ from collections import Counter
 
 import requests
 
-from . import db, media, sync
+from . import config, db, media, sync
 from .config import log
 
 SERVER = "http://localhost:8090"
@@ -12,8 +12,15 @@ TOPIC = "gardepro"  # both also in SettingsPage.tsx
 RETRY_AFTER = 600
 
 
-def send(title: str, message: str) -> None:
-    requests.post(SERVER, json={"topic": TOPIC, "title": title, "message": message}, timeout=15).raise_for_status()
+def send(title: str, message: str, image: int | None = None) -> None:
+    body = {"topic": TOPIC, "title": title, "message": message}
+    if site := config.load()["site_url"].rstrip("/"):
+        targets = [("Galerie", f"{site}/#galerie")]
+        if image is not None:
+            targets.insert(0, ("Bild ansehen", f"{site}/#bild={image}"))
+        body["click"] = targets[0][1]
+        body["actions"] = [{"action": "view", "label": label, "url": url, "clear": True} for label, url in targets]
+    requests.post(SERVER, json=body, timeout=15).raise_for_status()
 
 
 def summary(items: list[dict]) -> tuple[str, str]:
@@ -34,7 +41,8 @@ def send_pending() -> None:
         return
     if items:
         try:
-            send(*summary(items))
+            # the newest one with an animal or person on it, swiping leads to the others
+            send(*summary(items), next((i for i in items if i["tags"]), items[0])["id"])
         except requests.RequestException as e:
             log.warning("Benachrichtigung nicht gesendet, neuer Versuch in 10 Minuten: %s", e)
             time.sleep(RETRY_AFTER)

@@ -71,6 +71,24 @@ export default function Gallery({ trash, status, notify }: { trash: boolean; sta
     return () => removeEventListener('popstate', close);
   }, [opened]);
 
+  const open = (ids: number[], start: number) => {
+    history.pushState(null, '');
+    setOpened({ ids, start });
+  };
+
+  // Links in push messages look like #bild=123
+  useEffect(() => {
+    const follow = () => {
+      const id = Number(location.hash.match(/^#bild=(\d+)$/)?.[1]);
+      if (trash || !items?.some(i => i.id === id)) return; // maybe not loaded yet, runs again with the next items
+      history.replaceState(null, '', '#galerie');
+      open(items.map(i => i.id), id);
+    };
+    follow();
+    addEventListener('hashchange', follow);
+    return () => removeEventListener('hashchange', follow);
+  }, [items, trash]);
+
   const tags = useMemo(() => {
     const count = new Map<string, number>();
     for (const i of items ?? []) for (const l of labels(i)) count.set(l, (count.get(l) ?? 0) + 1);
@@ -97,10 +115,7 @@ export default function Gallery({ trash, status, notify }: { trash: boolean; sta
   };
 
   const click = (e: React.MouseEvent, item: MediaItem) => {
-    if (!selected) {
-      history.pushState(null, '');
-      return setOpened({ ids: shown.map(i => i.id), start: item.id });
-    }
+    if (!selected) return open(shown.map(i => i.id), item.id);
     const next = new Set(selected);
     if (e.shiftKey && anchor !== null) {
       const [a, b] = [shown.findIndex(i => i.id === anchor), shown.findIndex(i => i.id === item.id)].sort((x, y) => x - y);

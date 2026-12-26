@@ -236,8 +236,8 @@ def next_unanalyzed() -> dict | None:
 
 
 def analysis(ids: list[int]) -> list[dict]:
-    rows = _query("SELECT analyzed, tags FROM media_items WHERE is_deleted=0 AND id IN (SELECT value FROM json_each(?))",
-                  (json.dumps(ids),))
+    rows = _query("SELECT id, analyzed, tags FROM media_items WHERE is_deleted=0 AND id IN (SELECT value FROM json_each(?)) "
+                  "ORDER BY taken_at DESC, id DESC", (json.dumps(ids),))
     return [{**r, "tags": json.loads(r["tags"] or "[]")} for r in rows]
 
 

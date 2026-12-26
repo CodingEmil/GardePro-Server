@@ -32,7 +32,7 @@ def test_v1_database_is_migrated_and_backed_up():
         file_size INTEGER, downloaded_at TEXT, is_new INTEGER DEFAULT 1, is_favorite INTEGER DEFAULT 0,
         is_deleted INTEGER DEFAULT 0, camera_meta TEXT, immich_asset_id TEXT DEFAULT NULL, tags TEXT DEFAULT '[]')""")
     row = "INSERT INTO media_items VALUES (?,?,?,1,'2026-04-24T08:00:00.123',1,?,?,?,?,?)"
-    con.execute(row, (1, "1.jpg", "photo", 1, 0, '{"date": "2026-04-23 17:30:44"}', "a", '[{"label": "Filou"}]'))
+    con.execute(row, (1, "1.jpg", "photo", 1, 0, '{"date": "2026-04-23 17:30:44"}', "a", '[{"label": "Bello"}]'))
     con.execute(row, (2, "2.mp4", "video", 0, 0, None, None, "[]"))
     con.execute(row, (3, "3.jpg", "photo", 0, 1, "kaputt", None, None))
     con.commit()
@@ -43,7 +43,7 @@ def test_v1_database_is_migrated_and_backed_up():
     db.init()  # second start must be a no-op
 
     items = {i["id"]: i for i in db.list_media()}
-    assert items[1]["taken_at"] == "2026-04-23 17:30:44" and items[1]["is_favorite"] and items[1]["tags"][0]["label"] == "Filou"
+    assert items[1]["taken_at"] == "2026-04-23 17:30:44" and items[1]["is_favorite"] and items[1]["tags"][0]["label"] == "Bello"
     assert items[2]["taken_at"] == "2026-04-24 08:00:00"
     assert [i["id"] for i in db.list_media(trash=True)] == [3]
     assert db.counts()["unanalyzed"] == 2  # old tags stay visible until the new models have replaced them
@@ -164,12 +164,30 @@ def test_one_message_per_sync_after_the_analysis(database, fake_camera, monkeypa
     notify.send_pending()
     offline = False
     notify.send_pending(), notify.send_pending()
-    assert sent == [("3 neue Aufnahmen", "Marder (2), Mensch (1)")]
+    assert sent == [("3 neue Aufnahmen", "Marder (2), Mensch (1)", 2)]  # links to the newest one with an animal
 
     db.reanalyze_all()
     sync.run()
     notify.send_pending()
     assert len(sent) == 1  # nothing new, nothing sent
+
+
+def test_buttons_lead_to_the_picture(client, monkeypatch):
+    sent = []
+
+    class Answer:
+        def raise_for_status(self):
+            pass
+
+    monkeypatch.setattr(notify.requests, "post", lambda url, json, timeout: sent.append(json) or Answer())
+    client.post("/api/ntfy/test")
+    assert "actions" not in sent[0]  # address unknown
+    add(7)
+    assert client.put("/api/settings", json={"site_url": "javascript:alert(1)"}).status_code == 422
+    client.put("/api/settings", json={"site_url": "http://100.1.2.3:5000/"})
+    client.post("/api/ntfy/test")
+    assert sent[1]["click"] == "http://100.1.2.3:5000/#bild=7"
+    assert [a["url"] for a in sent[1]["actions"]] == ["http://100.1.2.3:5000/#bild=7", "http://100.1.2.3:5000/#galerie"]
 
 
 # ── Wi-Fi ─────────────────────────────────────────────────────────────────

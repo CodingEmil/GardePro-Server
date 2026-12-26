@@ -243,6 +243,7 @@ class Settings(BaseModel):
     wifi_ssid: str | None = Field(None, max_length=32)
     wifi_password: str | None = Field(None, max_length=63)
     wifi_adapter: str | None = Field(None, pattern=r"^([A-Za-z0-9][\w.-]*)?$")
+    site_url: str | None = Field(None, pattern=r"^\s*(https?://[\w.:-]+/?)?\s*$")
 
 
 @app.get("/api/settings")
@@ -265,7 +266,8 @@ def put_settings(body: Settings):
 @app.post("/api/ntfy/test")
 def test_ntfy():
     try:
-        notify.send("Test", "Die Benachrichtigungen funktionieren")
+        newest = db.list_media()[:1]
+        notify.send("Test", "Die Benachrichtigungen funktionieren", newest[0]["id"] if newest else None)
     except requests.RequestException:
         raise HTTPException(502, "Der ntfy-Server auf dem Pi antwortet nicht")
 

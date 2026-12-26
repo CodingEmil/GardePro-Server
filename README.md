@@ -36,6 +36,7 @@ Nach jedem Sync mit neuen Aufnahmen kommt eine Zusammenfassung. Dafür läuft ei
 
 1. Installiere die App [ntfy](https://docs.ntfy.sh/subscribe/phone/).
 2. Abonniere das Thema `gardepro` auf dem Server `http://<IP-des-Pi>:8090`.
+3. Trage unter **Einstellungen → Benachrichtigungen** die Adresse der Website ein. Dann haben die Meldungen Knöpfe, die direkt das Bild oder die Galerie öffnen.
 
 Meldungen kommen nur an, solange das Handy den Pi erreicht, also im Heimnetz oder per VPN. Verpasste werden bis zu drei Tage lang nachgeliefert. iPhones zeigen sie ohne fremden Dienst nur verzögert oder beim Öffnen der App.
 

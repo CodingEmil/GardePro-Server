@@ -25,6 +25,7 @@ DEFAULTS = {
     "wifi_ssid": "",
     "wifi_password": "",
     "wifi_adapter": "",
+    "site_url": "",  # how phones reach this website, for the buttons in push messages
 }
 
 _lock = threading.Lock()

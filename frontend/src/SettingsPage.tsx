@@ -8,6 +8,7 @@ interface Form {
   bt_mac_address: string; bt_adapter: string;
   wifi_ssid: string; wifi_password?: string; wifi_adapter: string;
   wifi_password_saved: boolean;
+  site_url: string;
   wifi_adapters: { device: string; connection: string }[];
   bt_adapters: string[];
 }
@@ -54,7 +55,7 @@ export default function SettingsPage({ status }: { status: Status | null }) {
   if (!form) return <p className="py-24 text-center text-muted">{error || 'Lade…'}</p>;
 
   const set = (change: Partial<Form>) => setForm({ ...form, ...change });
-  const text = (key: 'camera_ip' | 'bt_mac_address' | 'wifi_ssid', placeholder = '') => (
+  const text = (key: 'camera_ip' | 'bt_mac_address' | 'wifi_ssid' | 'site_url', placeholder = '') => (
     <input className="input" value={form[key]} placeholder={placeholder} onChange={e => set({ [key]: e.target.value })} />
   );
   const adapter = (key: 'wifi_adapter' | 'bt_adapter', options: [string, string][]) => (
@@ -103,6 +104,9 @@ export default function SettingsPage({ status }: { status: Status | null }) {
               <dt className="text-muted">Thema</dt><dd>gardepro</dd>
             </dl>
             <a className="btn" href={`ntfy://${NTFY}/gardepro?secure=false`}>In der App abonnieren (Android)</a>
+            <Field label="Adresse dieser Website" hint="Für die Knöpfe „Bild ansehen“ und „Galerie“ in den Meldungen. Nimm die Adresse, unter der das Handy die Website erreicht. Leer = keine Knöpfe.">
+              {text('site_url', location.origin)}
+            </Field>
             <ActionButton done="Gesendet" run={() => call('/api/ntfy/test')}>Test senden</ActionButton>
           </section>
           <section className="card space-y-5">
