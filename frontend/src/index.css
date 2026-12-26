@@ -1,3 +1,36 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: #0d120f;
+  --color-surface: #151c18;
+  --color-raised: #1e2822;
+  --color-line: #2a362f;
+  --color-text: #e9efeb;
+  --color-muted: #94a69b;
+  --color-accent: #a3d977;
+  --color-danger: #f2857b;
+  --color-warn: #ecc167;
+}
+
+@layer base {
+  html { color-scheme: dark; }
+  body { @apply bg-bg text-text antialiased; }
+  button { @apply cursor-pointer disabled:cursor-default disabled:opacity-40; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
+  dialog { @apply m-auto; }
+}
+
+@layer components {
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line bg-raised px-4 text-sm font-medium transition-colors enabled:hover:border-muted; }
+  .btn-primary { @apply border-transparent bg-accent text-bg enabled:hover:border-transparent enabled:hover:bg-accent/85; }
+  .btn-danger { @apply border-danger/40 bg-danger/10 text-danger enabled:hover:border-danger; }
+  .card { @apply rounded-2xl border border-line bg-surface p-5; }
+  .input { @apply min-h-10 w-full rounded-xl border border-line bg-bg px-3 text-sm focus:border-accent focus:outline-none; }
+}
+
+/* Days outside the screen are not laid out, so thousands of tiles stay smooth */
+.day { content-visibility: auto; contain-intrinsic-size: auto 500px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

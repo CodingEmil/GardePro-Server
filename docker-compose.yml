@@ -2,34 +2,17 @@ services:
   gardepro:
     build: .
     container_name: gardepro-gallery
-    ports:
-      - "5000:5000"
+    restart: unless-stopped
+    # Bluetooth and Wi-Fi are controlled through the host's D-Bus
+    network_mode: host
+    privileged: true
     environment:
       - TZ=Europe/Berlin
-      - ARCHIVE_DIR=/data/archive
-      - DATA_DIR=/data
-      # Kamera
-      # - CAMERA_IP=192.168.8.1
-      # - CAMERA_PORT=8080
-      # - SYNC_INTERVAL_MINUTES=30
-      # Immich (optional)
-      # - IMMICH_ENABLED=true
-      # - IMMICH_SERVER_URL=http://immich:2283
-      # - IMMICH_API_KEY=dein-api-key
-      # - IMMICH_ALBUM_NAME=GardePro Wildkamera
-      - DBUS_SYSTEM_BUS_ADDRESS=unix:path=/var/run/dbus/system_bus_socket
-    restart: unless-stopped
-    
-    # -------------------------------------------------------------
-    # 🐧 LINUX HARDWARE ZUGRIFF (FÜR BLUETOOTH & WLAN)
-    # Entferne die '#' vor den folgenden Zeilen, wenn du den Server 
-    # auf einem Linux-System (z.B. Raspberry Pi) ausführst:
-    # -------------------------------------------------------------
-    network_mode: "host"
-    privileged: true
+      - DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
+    env_file:
+      - path: .env
+        required: false
     volumes:
       - ./data:/data
-      - ./models:/app/models
-      - /var/run/dbus:/var/run/dbus
+      - ./models:/app/models:ro
       - /run/dbus:/run/dbus:ro
-    # -------------------------------------------------------------

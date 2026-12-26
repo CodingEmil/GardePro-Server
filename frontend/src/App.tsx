@@ -1,131 +1,93 @@
-import { useState } from 'react';
-import { useMedia } from './hooks/useMedia';
-import { useSyncStatus } from './hooks/useSyncStatus';
-import { FilterBar } from './components/FilterBar';
-import { SyncBanner } from './components/SyncBanner';
-import { MediaGrid } from './components/MediaGrid';
-import { LogPanel } from './components/LogPanel';
-import { NavDrawer, type Page } from './components/NavDrawer';
-import { TrashView } from './components/TrashView';
-import { SettingsPage } from './components/SettingsPage';
-import { ImmichPage } from './components/ImmichPage';
-import { CameraPage } from './components/CameraPage';
-import type { FilterType } from './types';
+import { Camera, Images, RefreshCw, Settings, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { ago, call, useStatus, type Status } from './api';
+import CameraPage from './CameraPage';
+import Gallery from './Gallery';
+import SettingsPage from './SettingsPage';
+import { Toast, type Notice } from './ui';
+
+const PAGES = [
+  { id: 'galerie', label: 'Galerie', icon: Images },
+  { id: 'kamera', label: 'Kamera', icon: Camera },
+  { id: 'papierkorb', label: 'Papierkorb', icon: Trash2 },
+  { id: 'einstellungen', label: 'Einstellungen', icon: Settings },
+];
+
+const PHASES = {
+  idle: '', connecting: 'Suche Kamera…', bluetooth: 'Wecke Kamera…', wifi: 'Verbinde WLAN…', scanning: 'Suche neue Bilder…',
+};
+
+function syncText({ sync }: Status) {
+  if (sync.phase === 'downloading') return `Lade ${sync.done} / ${sync.total}`;
+  if (sync.running) return PHASES[sync.phase];
+  return sync.last_success ? `Zuletzt ${ago(sync.last_success)}` : 'Noch nie synchronisiert';
+}
+
+function usePage() {
+  const read = () => PAGES.find(p => p.id === location.hash.slice(1))?.id ?? 'galerie';
+  const [page, setPage] = useState(read);
+  useEffect(() => {
+    const change = () => { setPage(read()); scrollTo(0, 0); };
+    addEventListener('hashchange', change);
+    return () => removeEventListener('hashchange', change);
+  }, []);
+  return page;
+}
 
 export default function App() {
-  const [filter, setFilter]       = useState<FilterType>('all');
-  const [showLogs, setShowLogs]   = useState(false);
-  const [navOpen, setNavOpen]     = useState(false);
-  const [page, setPage]           = useState<Page>('home');
-  const [trashCount, setTrashCount] = useState(0);
+  const page = usePage();
+  const { status, online } = useStatus();
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const clear = useCallback(() => setNotice(null), []);
+  const running = status?.sync.running ?? false;
 
-  const { items, total, newCount, loading, reload, markSeen, deleteItem } = useMedia(filter);
-  const { status, triggerSync } = useSyncStatus();
-
-  const handleDismiss = async () => {
-    await fetch('/api/seen', { method: 'POST' });
-    reload();
-  };
-
-  const formatBytes = (bytes: number) => {
-    if (bytes === 0) return '0 B';
-    const k = 1024;
-    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-  };
+  const nav = (mobile: boolean) => PAGES.map(({ id, label, icon: Icon }) => (
+    <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined} aria-label={label}
+      className={`flex items-center gap-2 rounded-xl transition-colors ${page === id ? 'text-accent' : 'text-muted hover:text-text'} ${
+        mobile ? 'flex-1 flex-col gap-1 py-2 text-[11px]' : `px-3 py-2 text-sm font-medium ${page === id ? 'bg-raised' : ''}`}`}>
+      <Icon size={mobile ? 22 : 18} />
+      <span className={mobile ? '' : 'hidden lg:inline'}>{label}</span>
+    </a>
+  ));
 
   return (
-    <div className="min-h-screen bg-bg text-text">
-      <header className="sticky top-0 z-20 bg-surface border-b border-border px-4 py-3 flex items-center gap-3">
-        {/* Hamburger */}
-        <button
-          onClick={() => setNavOpen(true)}
-          className="text-muted hover:text-accent transition-colors flex flex-col gap-1 p-1"
-          title="Menü"
-          aria-label="Menü öffnen"
-        >
-          <span className="block w-5 h-0.5 bg-current rounded" />
-          <span className="block w-5 h-0.5 bg-current rounded" />
-          <span className="block w-5 h-0.5 bg-current rounded" />
-        </button>
-
-        <h1 className="text-accent font-semibold text-lg tracking-wide">🌿 GardePro</h1>
-
-        {page === 'home' && (
-          <FilterBar active={filter} onChange={setFilter} total={total} filtered={items.length} />
-        )}
-
-        <div className="ml-auto flex items-center gap-3">
-          {status?.storage && (
-             <div className="hidden sm:flex text-xs items-center gap-1.5 px-2 py-1 bg-surface border border-border rounded-md" title={`Total: ${formatBytes(status.storage.total)}\nFrei: ${formatBytes(status.storage.free)}`}>
-               <span className="text-muted">💾</span>
-               <span className={status.storage.free < 5 * 1024 * 1024 * 1024 ? "text-red-400" : "text-muted"}>
-                 {formatBytes(status.storage.used)} / {formatBytes(status.storage.total)}
-               </span>
-             </div>
-          )}
-          {status?.running && (
-            <span className="text-accent text-xs animate-pulse">⟳ Synchronisiert…</span>
-          )}
-          {!status?.running && status?.last_sync_at && (
-            <span className="text-muted text-xs hidden sm:block">
-              {new Date(status.last_sync_at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}
+    <div className="min-h-dvh pb-24 sm:pb-8">
+      <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-[1800px] items-center gap-6 px-4 sm:px-6">
+          <a href="#galerie" className="text-lg font-bold tracking-tight">Garde<span className="text-accent">Pro</span></a>
+          <nav className="hidden gap-1 sm:flex">{nav(false)}</nav>
+          <div className="ml-auto flex items-center gap-3">
+            <span className="text-xs text-muted tabular-nums">
+              {!online ? <span className="text-warn">Verbinde neu…</span> : status && syncText(status)}
             </span>
-          )}
-          <button
-            onClick={triggerSync}
-            disabled={status?.running ?? false}
-            className="text-muted hover:text-accent transition-colors disabled:opacity-40 text-lg"
-            title="Jetzt synchronisieren"
-          >
-            ⟳
-          </button>
-          <button
-            onClick={() => setShowLogs(v => !v)}
-            className={`transition-colors text-sm ${showLogs ? 'text-accent' : 'text-muted hover:text-accent'}`}
-            title="Logs anzeigen"
-          >
-            📋
-          </button>
+            <button className="btn px-3" disabled={running} aria-label="Jetzt synchronisieren" title="Jetzt synchronisieren"
+              onClick={() => call('/api/sync').catch(e => setNotice({ text: e.message, bad: true }))}>
+              <RefreshCw size={18} className={running ? 'animate-spin' : ''} />
+            </button>
+          </div>
         </div>
+        {running && status!.sync.total > 0 && (
+          <div className="h-0.5 bg-accent transition-[width]" style={{ width: `${100 * status!.sync.done / status!.sync.total}%` }} />
+        )}
       </header>
 
-      {page === 'home' && <SyncBanner newCount={newCount} onDismiss={handleDismiss} />}
-
-      <main className={showLogs ? 'pb-[280px]' : ''}>
-        {page === 'home' && (
-          <>
-            {loading && <div className="flex justify-center py-20 text-muted">Lade Dateien…</div>}
-            {!loading && items.length === 0 && (
-              <div className="flex justify-center py-20 text-muted">
-                Keine Dateien. Kamera erreichbar und Sync gestartet?
-              </div>
-            )}
-            {!loading && items.length > 0 && (
-              <MediaGrid items={items} onSeen={markSeen} onDelete={deleteItem} />
-            )}
-          </>
+      <main className="mx-auto max-w-[1800px] px-4 sm:px-6">
+        {status?.sync.last_error && !running && (
+          <p className="mt-4 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
+            Letzter Sync: {status.sync.last_error}
+          </p>
         )}
-
-        {page === 'camera' && <CameraPage />}
-
-        {page === 'trash' && <TrashView onCountChange={setTrashCount} />}
-
-        {page === 'immich' && <ImmichPage />}
-
-        {page === 'settings' && <SettingsPage />}
+        {(page === 'galerie' || page === 'papierkorb') && (
+          <Gallery key={page} trash={page === 'papierkorb'} status={status} notify={setNotice} />
+        )}
+        {page === 'kamera' && <CameraPage />}
+        {page === 'einstellungen' && <SettingsPage status={status} />}
       </main>
 
-      <LogPanel open={showLogs} onClose={() => setShowLogs(false)} />
-
-      <NavDrawer
-        open={navOpen}
-        onClose={() => setNavOpen(false)}
-        currentPage={page}
-        onNavigate={setPage}
-        trashCount={trashCount}
-      />
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden">
+        {nav(true)}
+      </nav>
+      {notice && <Toast notice={notice} onDone={clear} />}
     </div>
   );
 }

@@ -1,22 +1,11 @@
-import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import path from 'path';
+import { defineConfig } from 'vite';
+
+const server = 'http://localhost:5000';
 
 export default defineConfig({
-  plugins: [react()],
-  resolve: {
-    alias: { '@': path.resolve(__dirname, './src') },
-  },
-  server: {
-    port: 5173,
-    proxy: {
-      '/api':       'http://localhost:5000',
-      '/media':     'http://localhost:5000',
-      '/thumbnail': 'http://localhost:5000',
-    },
-  },
-  build: {
-    outDir: '../dist',
-    emptyOutDir: true,
-  },
+  plugins: [react(), tailwindcss()],
+  server: { proxy: { '/api': server, '/media': server, '/thumbnail': server, '/preview': server } },
+  build: { outDir: '../dist', emptyOutDir: true },
 });

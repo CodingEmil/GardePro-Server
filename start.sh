@@ -1,12 +1,10 @@
 #!/bin/bash
+set -e
+cd "$(dirname "$0")"
 
-echo "Entsperre Funkmodule (Bluetooth & WLAN)..."
-sudo rfkill unblock bluetooth
-sudo rfkill unblock wifi
+# Nach längerer Pause sind Bluetooth und WLAN auf dem Pi oft gesperrt
+sudo rfkill unblock bluetooth wifi
 sudo nmcli radio wifi on
 
-echo "Starte GardePro Server..."
-sudo docker compose up -d
-
-IP=$(hostname -I | awk '{print $1}')
-echo "Fertig! Der Server sollte nun unter http://${IP}:5000 erreichbar sein."
+sudo docker compose up -d --build
+echo "Fertig: http://$(hostname -I | awk '{print $1}'):5000"
