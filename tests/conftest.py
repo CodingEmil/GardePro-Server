@@ -48,7 +48,7 @@ def fake_camera():
         def do_GET(self):
             parts = self.path.strip("/").split("/")
             if parts[0] == "list":
-                ids = [i for i in sorted(cam.files, reverse=True) if i <= int(parts[3])][:40]
+                ids = [i for i in sorted(cam.files, reverse=True) if i < int(parts[3])][:int(parts[4])]
                 body = json.dumps({"data": [{"id": i, "type": 1, "size": len(cam.files[i]),
                                              "date": cam.date} for i in ids]}).encode()
             elif parts[0] == "file":

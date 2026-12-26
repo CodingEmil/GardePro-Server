@@ -74,7 +74,10 @@ class Camera:
             found.update((i["id"], i) for i in fresh)
             if not fresh:
                 break
-            offset = min(offset, *(i["id"] for i in items)) - 1
+            lowest = min(i["id"] for i in items)
+            if lowest >= offset:
+                break
+            offset = lowest  # the camera lists files below the offset, without the offset itself
         # shortcut: files are keyed by camera id, add a card generation to the key if the camera ever restarts at 1
         if 0 < newest < last_id:
             log.warning("Neueste Kamera-Datei (%d) ist aelter als der letzte Sync (%d). Wurde die SD-Karte formatiert?",
