@@ -121,6 +121,29 @@ def test_purged_files_stay_away_after_full_rescan(client, fake_camera):
     assert db.counts()["total"] == 0 and not (config.ARCHIVE_DIR / "1.jpg").exists()
 
 
+def test_purged_files_are_deleted_on_the_camera(client, fake_camera):
+    for i in (1, 2, 3, 4):
+        fake_camera.add(i)
+    sync.run()
+    db.update_media("trash", [1, 2, 4])
+    db.purge([1, 4])
+    sync.run()
+    assert set(fake_camera.files) == {2, 3, 4}  # 2 is only in the trash, 4 is the newest and keeps the ids growing
+    fake_camera.add(5)
+    sync.run()
+    assert set(fake_camera.files) == {2, 3, 5} and not db.to_erase()
+
+
+def test_another_picture_with_the_same_id_stays_on_the_camera(database, fake_camera):
+    fake_camera.add(1), fake_camera.add(2)
+    sync.run()
+    db.update_media("trash", [1])
+    db.purge(None)
+    fake_camera.date = "2026-06-01 08:00:00"
+    sync.run()
+    assert set(fake_camera.files) == {1, 2} and not db.to_erase()
+
+
 def test_unreachable_camera_is_reported_and_frees_the_link(database):
     config.save({"camera_ip": "127.0.0.1", "camera_port": 1})
     sync.run()

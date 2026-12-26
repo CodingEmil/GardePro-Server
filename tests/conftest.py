@@ -33,7 +33,7 @@ def jpeg(w=2400, h=1350):
 
 class FakeCamera:
     def __init__(self):
-        self.files, self.broken = {}, set()
+        self.files, self.broken, self.date = {}, set(), "2026-04-23 17:30:44"
 
     def add(self, fid, data=None):
         self.files[fid] = data or jpeg(320, 180)
@@ -50,11 +50,14 @@ def fake_camera():
             if parts[0] == "list":
                 ids = [i for i in sorted(cam.files, reverse=True) if i <= int(parts[3])][:40]
                 body = json.dumps({"data": [{"id": i, "type": 1, "size": len(cam.files[i]),
-                                             "date": "2026-04-23 17:30:44"} for i in ids]}).encode()
+                                             "date": cam.date} for i in ids]}).encode()
             elif parts[0] == "file":
                 body = cam.files[int(parts[1])]
                 if int(parts[1]) in cam.broken:
                     body = body[:100]
+            elif parts[:2] == ["cmd", "delete"]:
+                gone = parts[3] == "JPG" and cam.files.pop(int(parts[2]), None)
+                body = b'{"code": 0}' if gone else b'{"code": -1}'
             else:
                 body = b'{"data": {"voltage": 80}}'
             self.send_response(200)

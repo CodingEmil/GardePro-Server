@@ -10,7 +10,8 @@
 - 🔍 **Großansicht** mit Zoom und eingezeichneten Funden
 - 🔄 **Automatischer Sync**, abgebrochene Downloads werden nachgeholt
 - 🔔 **Benachrichtigung aufs Handy** über [ntfy](https://ntfy.sh), zum Beispiel „3 neue Aufnahmen: Marder (2), Mensch (1)“
-- 🗑️ **Papierkorb**, ZIP-Download und Kamera-Status
+- 🗑️ **Papierkorb**: endgültig Gelöschtes verschwindet beim nächsten Sync auch von der Kamera (die neueste Aufnahme erst, wenn eine neuere da ist)
+- 📦 ZIP-Download und Kamera-Status
 
 ## Installation
 

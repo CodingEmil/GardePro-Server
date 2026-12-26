@@ -201,7 +201,7 @@ export default function Gallery({ trash, status, notify }: { trash: boolean; sta
 
       {purging && (
         <Confirm title="Endgültig löschen?" action="Löschen" onClose={() => setPurging(null)}
-          text={`${purging.length} ${purging.length === 1 ? 'Datei wird' : 'Dateien werden'} vom Pi gelöscht. Das lässt sich nicht rückgängig machen.`}
+          text={`${purging.length} ${purging.length === 1 ? 'Datei wird' : 'Dateien werden'} vom Pi und beim nächsten Sync auch von der Kamera gelöscht. Das lässt sich nicht rückgängig machen. Die neueste Aufnahme bleibt auf der Kamera, bis eine neuere da ist.`}
           onYes={() => { run('purge', purging); setSelected(null); }} />
       )}
 

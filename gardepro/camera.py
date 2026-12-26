@@ -97,6 +97,20 @@ class Camera:
         finally:
             part.unlink(missing_ok=True)
 
+    def newest_id(self) -> int:
+        return max((i["id"] for i in self._page(NEWEST) if i.get("id")), default=0)
+
+    def find(self, fid: int) -> dict | None:
+        answer = self._json(f"/list/detail/backward/{fid + 1}/2")
+        if answer.get("code", 0) != 0:
+            raise CameraError(f"Dateiliste: {answer}")
+        return next((i for i in answer.get("data") or [] if i.get("id") == fid), None)
+
+    def delete(self, fid: int, ext: str) -> None:
+        answer = self._json(f"/cmd/delete/{fid}/{ext.upper()}", timeout=15)
+        if answer.get("code") not in (0, -2):  # -2: file does not exist
+            raise CameraError(f"Loeschen abgelehnt: {answer}")
+
     def status(self) -> dict:
         data = {}
         for path in ("/cmd/info/1", "/cmd/info/2", "/cmd/info/4", "/media/getIrStatus"):

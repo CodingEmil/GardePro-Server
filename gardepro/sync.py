@@ -5,6 +5,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
+import requests
+
 from . import config, db
 from .camera import CameraError, Link
 from .config import ARCHIVE_DIR, log
@@ -41,7 +43,10 @@ def run() -> None:
     try:
         settings = config.load()
         with link.open(settings, _phase) as camera:
-            _fetch(camera)
+            try:
+                _fetch(camera)
+            finally:
+                _erase(camera)
     except CameraError as e:
         error = str(e)
     except Exception as e:
@@ -103,6 +108,38 @@ def _fetch(camera) -> None:
         db.set_state("last_sync_at", datetime.now().isoformat())
     if ok < len(todo):
         raise CameraError(f"{len(todo) - ok} von {len(todo)} Dateien fehlen noch, weiter beim naechsten Sync")
+
+
+def _erase(camera) -> None:
+    """Delete on the camera what was deleted for good on the website. Whatever fails is retried by the next sync."""
+    rows = db.to_erase()
+    if not rows:
+        return
+    try:
+        newest = camera.newest_id()
+    except CameraError as e:
+        log.warning("Loeschen auf der Kamera verschoben: %s", e)
+        return
+    done = 0
+    for row in rows:
+        fid = row["id"]
+        if camera.deadline and time.monotonic() > camera.deadline:
+            break
+        if fid >= newest:  # the camera may give a freed top id to its next picture, which the scan would then miss
+            continue
+        try:
+            item = camera.find(fid)
+            if item and (item.get("size"), item.get("date")) != (row["file_size"], row["taken_at"]):
+                log.warning("Datei %d auf der Kamera ist eine andere Aufnahme und bleibt dort", fid)
+            elif item:
+                camera.delete(fid, "jpg" if row["type"] == "photo" else "mp4")
+                done += 1
+            db.erased(fid)
+        except (CameraError, requests.RequestException, ValueError) as e:
+            log.warning("Datei %d nicht auf der Kamera geloescht, wird wiederholt: %s", fid, e)
+            if not camera.reachable():
+                break
+    log.info("%d Dateien auf der Kamera geloescht", done)
 
 
 def is_due(settings: dict, last_attempt: str | None, now: datetime) -> bool:

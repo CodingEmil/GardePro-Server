@@ -9,7 +9,8 @@ from .config import ARCHIVE_DIR, DATA_DIR, PREVIEW_DIR, THUMB_DIR, log
 DB_PATH = DATA_DIR / "gardepro.db"
 SCHEMA_VERSION = 2
 
-ACTIVE, TRASHED, PURGED = 0, 1, 2  # is_deleted; PURGED rows stop a re-scan from downloading the file again
+# is_deleted; PURGED rows stop a re-scan from downloading the file again, ERASING ones are still on the camera too
+ACTIVE, TRASHED, PURGED, ERASING = 0, 1, 2, 3
 
 revision = 0  # bumped on every media change so open browsers know when to reload
 
@@ -216,7 +217,7 @@ def update_media(action: str, ids: list[int] | None) -> int:
 
 
 def purge(ids: list[int] | None) -> int:
-    """Delete trashed files for good (None = whole trash)."""
+    """Delete trashed files for good (None = whole trash). The next sync deletes them on the camera."""
     if ids is None:
         ids = [r["id"] for r in _query("SELECT id FROM media_items WHERE is_deleted=1")]
     rows = filenames(ids, TRASHED)
@@ -224,8 +225,17 @@ def purge(ids: list[int] | None) -> int:
         for path in (ARCHIVE_DIR / r["filename"], THUMB_DIR / f"{r['id']}.jpg", PREVIEW_DIR / f"{r['id']}.jpg",
                      ARCHIVE_DIR / "boxed" / r["filename"]):
             path.unlink(missing_ok=True)
-    return _execute("UPDATE media_items SET is_deleted=2 WHERE is_deleted=1 AND id IN (SELECT value FROM json_each(?))",
+    return _execute("UPDATE media_items SET is_deleted=3 WHERE is_deleted=1 AND id IN (SELECT value FROM json_each(?))",
                     (json.dumps([r["id"] for r in rows]),))
+
+
+def to_erase() -> list[dict]:
+    return _query("SELECT id, type, file_size, taken_at FROM media_items WHERE is_deleted=? ORDER BY id", (ERASING,))
+
+
+def erased(fid: int) -> None:
+    with connect() as con:
+        con.execute("UPDATE media_items SET is_deleted=? WHERE id=?", (PURGED, fid))
 
 
 # ── AI ────────────────────────────────────────────────────────────────────
