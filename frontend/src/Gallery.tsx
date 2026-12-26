@@ -1,5 +1,5 @@
-import { Check, CheckSquare, Download, Heart, Play, RotateCcw, Trash2, X } from 'lucide-react';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { Check, CheckCheck, CheckSquare, Download, Heart, Play, RotateCcw, Trash2, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { call, labels, takenAt, useMedia, type Action, type MediaItem, type Status } from './api';
 import { Confirm, type Notice } from './ui';
 
@@ -11,6 +11,8 @@ const FIXED: [string, (i: MediaItem) => boolean][] = [
   ['Favoriten', i => i.is_favorite],
   ['Videos', i => i.type === 'video'],
 ];
+
+const FEW_TAGS = 4; // shown on phones until "weitere" is tapped
 
 const dayName = (key: string) => {
   const day = new Date(`${key}T00:00`);
@@ -58,7 +60,16 @@ export default function Gallery({ trash, status, notify }: { trash: boolean; sta
   const [selected, setSelected] = useState<Set<number> | null>(null); // null = not selecting
   const [anchor, setAnchor] = useState<number | null>(null);
   const [opened, setOpened] = useState<{ ids: number[]; start: number } | null>(null);
+  const [allFilters, setAllFilters] = useState(false);
   const [purging, setPurging] = useState<number[] | null>(null);
+
+  // The back button of the phone closes the viewer instead of leaving the page
+  useEffect(() => {
+    if (!opened) return;
+    const close = () => setOpened(null);
+    addEventListener('popstate', close);
+    return () => removeEventListener('popstate', close);
+  }, [opened]);
 
   const tags = useMemo(() => {
     const count = new Map<string, number>();
@@ -86,7 +97,10 @@ export default function Gallery({ trash, status, notify }: { trash: boolean; sta
   };
 
   const click = (e: React.MouseEvent, item: MediaItem) => {
-    if (!selected) return setOpened({ ids: shown.map(i => i.id), start: item.id });
+    if (!selected) {
+      history.pushState(null, '');
+      return setOpened({ ids: shown.map(i => i.id), start: item.id });
+    }
     const next = new Set(selected);
     if (e.shiftKey && anchor !== null) {
       const [a, b] = [shown.findIndex(i => i.id === anchor), shown.findIndex(i => i.id === item.id)].sort((x, y) => x - y);
@@ -100,9 +114,9 @@ export default function Gallery({ trash, status, notify }: { trash: boolean; sta
 
   if (!items) return <p className="py-24 text-center text-muted">{error || 'Lade Bilder…'}</p>;
 
-  const chip = (name: string, count: number) => (
+  const chip = (name: string, count: number, extra = false) => (
     <button key={name} onClick={() => { setFilter(name); setSelected(s => s && new Set()); }} aria-pressed={filter === name}
-      className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition-colors ${filter === name ? 'border-accent bg-accent font-medium text-bg' : 'border-line text-muted hover:text-text'}`}>
+      className={`shrink-0 rounded-full border px-3.5 py-2 text-sm transition-colors sm:py-1.5 ${extra && !allFilters && filter !== name ? 'max-sm:hidden' : ''} ${filter === name ? 'border-accent bg-accent font-medium text-bg' : 'border-line text-muted hover:text-text'}`}>
       {name} <span className="tabular-nums opacity-70">{count}</span>
     </button>
   );
@@ -116,11 +130,18 @@ export default function Gallery({ trash, status, notify }: { trash: boolean; sta
             : <>
                 {FIXED.map(([name, test]) => chip(name, items.filter(test).length))}
                 {tags.length > 0 && <span className="mx-1 w-px shrink-0 bg-line" />}
-                {tags.map(([name, count]) => chip(name, count))}
+                {tags.map(([name, count], n) => chip(name, count, n >= FEW_TAGS))}
+                {tags.length > FEW_TAGS && (
+                  <button className="px-2 py-2 text-sm text-accent sm:hidden" aria-expanded={allFilters} onClick={() => setAllFilters(!allFilters)}>
+                    {allFilters ? 'Weniger' : `${tags.length - FEW_TAGS} weitere`}
+                  </button>
+                )}
               </>}
         </div>
         {filter === 'Neu' && shown.length > 0 && !selected && (
-          <button className="btn hidden shrink-0 sm:inline-flex" onClick={() => run('seen', shown.map(i => i.id))}>Alle gesehen</button>
+          <button className="btn shrink-0 max-sm:px-3" aria-label="Alle gesehen" title="Alle gesehen" onClick={() => run('seen', shown.map(i => i.id))}>
+            <CheckCheck size={18} className="sm:hidden" /><span className="max-sm:hidden">Alle gesehen</span>
+          </button>
         )}
         {trash && items.length > 0 && !selected && (
           <button className="btn btn-danger shrink-0" onClick={() => setPurging(items.map(i => i.id))}>Leeren</button>
@@ -171,7 +192,7 @@ export default function Gallery({ trash, status, notify }: { trash: boolean; sta
 
       {opened && (
         <Suspense>
-          <Viewer items={items} ids={opened.ids} start={opened.start} trash={trash} run={run} onClose={() => setOpened(null)} />
+          <Viewer items={items} ids={opened.ids} start={opened.start} trash={trash} run={run} onClose={() => history.back()} />
         </Suspense>
       )}
     </>
