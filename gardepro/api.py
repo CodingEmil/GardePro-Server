@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import requests
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -185,6 +185,18 @@ class PersonName(BaseModel):
 @app.get("/api/people")
 def list_people():
     return people.names()
+
+
+@app.get("/api/people/todo")
+def people_todo():
+    return people.todo()
+
+
+@app.get("/person/{fid}/{tag}")
+def person(fid: int, tag: int):
+    if not (jpeg := people.portrait(fid, tag)):
+        raise HTTPException(404)
+    return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @app.post("/api/people")

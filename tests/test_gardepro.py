@@ -353,7 +353,7 @@ def album(client, monkeypatch):
     """Photos with people: {id: (time, faces)}. Returns a function that gives the names on a photo."""
     faces = {}
     monkeypatch.setattr(people, "available", lambda: True)
-    monkeypatch.setattr(people, "_faces", lambda filename, tags: dict(enumerate(faces[int(filename.split(".")[0])])))
+    monkeypatch.setattr(people, "_faces", lambda filename, tags, image=None: dict(enumerate(faces[int(filename.split(".")[0])])))
     people._seen.clear()
 
     def fill(photos):
@@ -399,6 +399,26 @@ def test_corrections_survive_a_new_analysis_and_people_can_be_forgotten(client, 
     client.post("/api/media", json={"action": "trash", "ids": [2]}), client.post("/api/media", json={"action": "purge"})
     client.post("/api/people/forget", json={"name": "Ben"})
     assert "face" not in db.tags(2)[0] and "Ben" not in str(db.tagged()) and album.names(1) == ["Anna"]
+
+
+def test_todo_lists_everybody_without_a_name(client, album):
+    album({1: ("10:00:00", [ANNA]), 2: ("11:00:00", [None]), 3: ("11:00:01", [None]), 4: ("12:00:00", [BEN, None])})
+    todo = lambda: [(t["id"], t["tag"]) for t in client.get("/api/people/todo").json()]
+    assert len(todo()) == 5
+    people.look_at_old_photos(lambda: False)
+    assert todo() == [(4, 0), (1, 0), (4, 1), (3, 0), (2, 0)]  # faces first
+    album.name(4, 0, "Ben"), album.name(3, 0, "")  # a stranger, like the rest of that series
+    assert todo() == [(1, 0), (4, 1)]
+    client.post("/api/media", json={"action": "trash", "ids": [1]})
+    assert todo() == [(4, 1)]
+
+
+def test_portrait_shows_only_the_person(client, album):
+    album({1: ("10:00:00", [ANNA])})
+    (config.ARCHIVE_DIR / "1.jpg").write_bytes(jpeg())
+    image = media.cv2.imdecode(np.frombuffer(client.get("/person/1/0").content, np.uint8), 1)
+    assert image.shape[0] == 1100 and image.shape[1] < 700
+    assert client.get("/person/1/3").status_code == client.get("/person/9/0").status_code == 404
 
 
 def test_bad_names_are_refused(album):

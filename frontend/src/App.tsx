@@ -1,13 +1,15 @@
-import { Camera, Images, RefreshCw, Settings, Trash2 } from 'lucide-react';
+import { Camera, Images, RefreshCw, Settings, Trash2, Users } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { ago, call, useStatus, type Status } from './api';
 import CameraPage from './CameraPage';
 import Gallery from './Gallery';
+import PeoplePage from './PeoplePage';
 import SettingsPage from './SettingsPage';
 import { Toast, type Notice } from './ui';
 
 const PAGES = [
   { id: 'galerie', label: 'Galerie', icon: Images },
+  { id: 'personen', label: 'Personen', icon: Users },
   { id: 'kamera', label: 'Kamera', icon: Camera },
   { id: 'papierkorb', label: 'Papierkorb', icon: Trash2 },
   { id: 'einstellungen', label: 'Einstellungen', icon: Settings },
@@ -98,6 +100,9 @@ export default function App() {
         {(page === 'galerie' || page === 'papierkorb') && (
           <Gallery key={page} trash={page === 'papierkorb'} status={status} notify={setNotice} />
         )}
+        {page === 'personen' && (status?.faces === false
+          ? <p className="py-24 text-center text-muted">Die Modelle für Gesichter fehlen auf dem Pi.</p>
+          : <PeoplePage notify={setNotice} />)}
         {page === 'kamera' && <CameraPage />}
         {page === 'einstellungen' && <SettingsPage status={status} />}
       </main>

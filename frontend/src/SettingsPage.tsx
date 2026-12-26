@@ -56,7 +56,7 @@ function People() {
   return (
     <section className="card space-y-4">
       <h2 className="text-lg font-semibold">Personen</h2>
-      <p className="text-sm text-muted">Öffne ein Foto und tippe auf „Mensch“, um einen Namen zu vergeben. Zwei bis drei Bilder pro Person mit gut sichtbarem Gesicht helfen. Gesichter bleiben auf dem Pi, gespeichert werden nur die von benannten Personen.</p>
+      <p className="text-sm text-muted">Unter <a className="text-accent" href="#personen">Personen</a> gehst du alle Menschen der Reihe nach durch. Zwei bis drei Bilder pro Person mit gut sichtbarem Gesicht helfen. Gesichter bleiben auf dem Pi, gespeichert werden nur die von benannten Personen.</p>
       {people.map(p => (
         <div key={p.name} className="flex items-center justify-between gap-3 text-sm">
           <span className="min-w-0 truncate">{p.name} <span className="text-muted">{p.photos} {p.photos === 1 ? 'Foto' : 'Fotos'}{p.faces ? '' : ', noch kein Gesicht'}</span></span>

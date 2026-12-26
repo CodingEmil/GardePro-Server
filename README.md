@@ -52,7 +52,7 @@ Meldungen kommen nur an, solange das Handy den Pi erreicht, also im Heimnetz ode
 
 ### Personen benennen
 
-Öffne ein Foto, tippe auf „Mensch“ und gib einen Namen ein. Der Pi sucht die Person dann in allen Fotos und nennt sie auch im Filter und in den Meldungen beim Namen. Zwei bis drei Bilder pro Person mit gut sichtbarem Gesicht helfen. Ohne erkennbares Gesicht und in Videos bleibt es bei „Mensch“, außer in einer Fotoserie mit nur einer Person.
+Unter **Personen** gehst du alle noch unbekannten Menschen der Reihe nach durch und tippst den Namen an. Oder du öffnest ein Foto und tippst dort auf „Mensch“. Der Pi sucht die Person dann in allen Fotos und nennt sie auch im Filter und in den Meldungen beim Namen. Zwei bis drei Bilder pro Person mit gut sichtbarem Gesicht helfen. Ohne erkennbares Gesicht und in Videos bleibt es bei „Mensch“, außer in einer Fotoserie mit nur einer Person.
 
 Alles läuft auf dem Pi. Gespeichert werden nur Gesichter, die du benannt hast, und unter **Einstellungen → Personen** löschst du sie wieder. Benenne nur Leute, die einverstanden sind. `start.sh` lädt die beiden Modelle ([YuNet und SFace](https://github.com/opencv/opencv_zoo), 39 MB) einmalig herunter.
 

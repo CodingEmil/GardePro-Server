@@ -58,10 +58,11 @@ def _face(crop) -> list[float] | None:
     return [round(float(v), 4) for v in vector / np.linalg.norm(vector)]
 
 
-def _faces(filename: str, tags: list[dict]) -> dict:
+def _faces(filename: str, tags: list[dict], image=None) -> dict:
     """{tag index: face or None} for every person in a photo."""
     persons = [n for n, t in enumerate(tags) if is_person(t) and t.get("box")]
-    image = media._photo(ARCHIVE_DIR / filename, SIZE) if persons else None
+    if image is None and persons:
+        image = media._photo(ARCHIVE_DIR / filename, SIZE)
     if image is None:
         return dict.fromkeys(persons)
     h, w = image.shape[:2]
@@ -110,7 +111,7 @@ def spread(photos: list[dict]) -> None:
     for group in series:
         persons = [[t for t in p["tags"] if is_person(t)] for p in group]
         names = {t["label"] for tags in persons for t in tags if "by" in t}  # "Mensch" by a user counts: a stranger
-        if len(names) != 1 or names == {UNKNOWN} or any(len(tags) > 1 for tags in persons):
+        if len(names) != 1 or any(len(tags) > 1 for tags in persons):
             continue
         name = names.pop()
         for p in group:
@@ -170,8 +171,8 @@ def store(item: dict, tags: list[dict] | None) -> None:
         refresh()
 
 
-def _look(item: dict, tags: list[dict]) -> None:
-    faces = _faces(item["filename"], tags)
+def _look(item: dict, tags: list[dict], image=None) -> None:
+    faces = _faces(item["filename"], tags, image)
     with _lock:
         if len(db.tags(item["id"])) == len(tags):  # not analyzed again in the meantime
             _seen[item["id"]] = faces
@@ -205,6 +206,42 @@ def names() -> list[dict]:
                 person["photos"] += not row["is_deleted"]
                 person["faces"] += "face" in t
     return sorted(out.values(), key=lambda p: p["name"].casefold())
+
+
+def _open(photos: list[dict]) -> list[tuple[dict, int]]:
+    return [(r, n) for r in photos if r["type"] == "photo" and not r["is_deleted"]
+            for n, t in enumerate(r["tags"]) if t["label"] == UNKNOWN and "by" not in t and t.get("box")]
+
+
+def todo() -> list[dict]:
+    """Everybody without a name, visible faces first because they teach the most, then the newest."""
+    found = _open(db.tagged())
+    if any(r["id"] not in _seen for r, _ in found) and not db.get_state("people_changed"):
+        db.set_state("people_changed", True)  # after a restart: find out again who shows a face
+    found.sort(key=lambda f: (_seen.get(f[0]["id"], {}).get(f[1]) is not None, f[0]["taken_at"], f[0]["id"]), reverse=True)
+    return [{"id": r["id"], "tag": n, "taken_at": r["taken_at"], "box": r["tags"][n]["box"]} for r, n in found]
+
+
+def portrait(fid: int, index: int) -> bytes | None:
+    """JPEG of one person, cut out of the original because the previews are too coarse."""
+    row = next((r for r in db.tagged() if r["id"] == fid), None)
+    if not row or not 0 <= index < len(row["tags"]) or not is_person(row["tags"][index]) or not row["tags"][index].get("box"):
+        return None
+    with media._decoding:
+        image = media._photo(ARCHIVE_DIR / row["filename"], SIZE)
+    if image is None:
+        return None
+    if fid not in _seen and available():
+        _look(row, row["tags"], image)  # makes naming this person instant
+    h, w = image.shape[:2]
+    x0, y0, x1, y1 = row["tags"][index]["box"]
+    dx, dy = (x1 - x0) * 0.15, (y1 - y0) * 0.1
+    crop = image[int(max(0, y0 - dy) * h):int(min(1, y1 + dy) * h), int(max(0, x0 - dx) * w):int(min(1, x1 + dx) * w)]
+    if not crop.size:
+        return None
+    scale = min(1, 1100 / max(crop.shape[:2]))
+    crop = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    return cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 82])[1].tobytes()
 
 
 def name(fid: int, index: int, new_name: str) -> bool:
